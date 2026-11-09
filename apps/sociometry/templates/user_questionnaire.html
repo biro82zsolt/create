@@ -1,11 +1,35 @@
 {% extends 'base.html' %}
 {% block content %}
+{% if submitted %}
+<div class="completion-backdrop" role="presentation">
+  <section class="completion-dialog card" role="dialog" aria-modal="true" aria-labelledby="completionTitle">
+    <div class="completion-icon" aria-hidden="true">✓</div>
+    <h2 id="completionTitle">
+      {% if lang == 'en' %}Thank you for completing the questionnaire!{% else %}Köszönöm a kitöltést!{% endif %}
+    </h2>
+    <p class="instruction">
+      {% if lang == 'en' %}Your answers have been successfully submitted.{% else %}A válaszaidat sikeresen rögzítettük.{% endif %}
+    </p>
+    <div class="completion-actions">
+      <a class="btn" href="{{ url_for('user_questionnaire', lang=lang) }}">
+        {% if lang == 'en' %}Fill in another questionnaire{% else %}Új kérdőív kitöltése{% endif %}
+      </a>
+      <a class="btn btn-secondary" href="{{ url_for('user_logout', lang=lang) }}">
+        {% if lang == 'en' %}Exit{% else %}Kilépés{% endif %}
+      </a>
+    </div>
+  </section>
+</div>
+{% else %}
 <section class="card">
   <h2>{{ measurement.name }}</h2>
   <p class="instruction">{{ texts.instruction }}</p>
+  <p id="questionnaireProgress" class="instruction" aria-live="polite"></p>
   <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
     <label>{{ texts.your_name }}
       <select name="respondent_name" required>
+        <option value="">{% if lang == 'en' %}Select your name{% else %}Válaszd ki a neved{% endif %}</option>
         {% for n in names %}
           <option value="{{ n }}" {% if selected_respondent == n %}selected{% endif %}>{{ n }}</option>
         {% endfor %}
@@ -20,19 +44,42 @@
         {% for n in names %}
           <label class="check check-vertical">
             <span class="check-name">{{ n }}</span>
-            <input
-              type="checkbox"
-              class="check-box"
-              name="q_{{ q.question_index }}"
-              value="{{ n }}"
-              {% if n in selected_values %}checked{% endif %}
-            />
+            <input type="checkbox" class="check-box" name="q_{{ q.question_index }}" value="{{ n }}"
+              {% if n in selected_values %}checked{% endif %} />
           </label>
         {% endfor %}
       </fieldset>
     {% endfor %}
-
     <button class="btn" type="submit">{{ texts.submit }}</button>
   </form>
 </section>
+{% endif %}
+
+<style>
+.completion-backdrop {
+  position: fixed; inset: 0; z-index: 2000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(10, 18, 30, .72);
+}
+.completion-dialog {
+  width: min(100%, 520px); text-align: center; padding: 32px 24px;
+  background: var(--card-bg, #fff); color: var(--text-color, #172033);
+  box-shadow: 0 20px 60px rgba(0,0,0,.28);
+}
+.completion-icon {
+  width: 58px; height: 58px; margin: 0 auto 16px;
+  display: grid; place-items: center; border-radius: 50%;
+  background: #e5f7ed; color: #16834b; font-size: 30px; font-weight: 700;
+}
+.completion-actions {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 12px; margin-top: 24px;
+}
+.completion-actions .btn { text-decoration: none; }
+.btn-secondary { background: #6b7280; color: #fff; }
+@media (max-width: 520px) {
+  .completion-actions { flex-direction: column; }
+  .completion-actions .btn { width: 100%; box-sizing: border-box; }
+}
+</style>
 {% endblock %}

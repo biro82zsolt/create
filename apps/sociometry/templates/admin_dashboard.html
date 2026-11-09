@@ -5,70 +5,150 @@
   <section class="card">
     <h3>{{ texts.questionnaires }}</h3>
     <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
       <input type="hidden" name="action" value="upload_questionnaire" />
       <label>{{ texts.name }}<input name="name" required /></label>
       <input type="file" name="file" accept=".xlsx,.xls" required />
       <button class="btn" type="submit">{{ texts.upload }}</button>
     </form>
     <ul>
-      {% for q in questionnaires %}
-      <li>#{{ q.id }} - {{ q.name }}</li>
-      {% endfor %}
+      {% for q in questionnaires %}<li>#{{ q.id }} - {{ q.name }}</li>{% else %}<li>{{ texts.no_questionnaires }}</li>{% endfor %}
     </ul>
   </section>
 
   <section class="card">
     <h3>{{ texts.rosters }}</h3>
     <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
       <input type="hidden" name="action" value="upload_roster" />
       <label>{{ texts.name }}<input name="name" required /></label>
       <input type="file" name="file" accept=".xlsx,.xls" required />
       <button class="btn" type="submit">{{ texts.upload }}</button>
     </form>
     <ul>
-      {% for r in rosters %}
-      <li>#{{ r.id }} - {{ r.name }}</li>
-      {% endfor %}
+      {% for r in rosters %}<li>#{{ r.id }} - {{ r.name }}</li>{% else %}<li>{{ texts.no_rosters }}</li>{% endfor %}
     </ul>
   </section>
 </div>
 
 <section class="card">
   <h3>{{ texts.create_measurement }}</h3>
-  <form method="post">
+  <p class="muted">{{ texts.wizard_help }}</p>
+  <div class="wizard-steps" aria-label="Measurement setup steps">
+    <span id="wizardStepLabel1" class="wizard-step active">{{ texts.wizard_step_1 }}</span>
+    <span id="wizardStepLabel2" class="wizard-step">{{ texts.wizard_step_2 }}</span>
+  </div>
+  <form method="post" id="measurementWizard">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
     <input type="hidden" name="action" value="create_measurement" />
-    <label>{{ texts.measurement_name }}<input name="measurement_name" required /></label>
-    <label>{{ texts.questionnaire }}
-      <select name="questionnaire_id" required>
-        {% for q in questionnaires %}
-          <option value="{{ q.id }}">{{ q.name }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>{{ texts.roster }}
-      <select name="roster_id" required>
-        {% for r in rosters %}
-          <option value="{{ r.id }}">{{ r.name }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>{{ texts.user_identifier }}<input name="user_identifier" required /></label>
-    <label>{{ texts.user_password }}<input name="user_password" required /></label>
 
-        <label>{{ texts.sociogram_indices }}<input name="sociogram_indices" placeholder="1,2" /></label>
+    <div id="wizardPanel1">
+      <label>{{ texts.measurement_name }}<input name="measurement_name" id="measurementName" required maxlength="120" /></label>
+      <label>{{ texts.questionnaire }}
+        <select name="questionnaire_id" id="questionnaireSelect" required>
+          <option value="">—</option>
+          {% for q in questionnaires %}<option value="{{ q.id }}">{{ q.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>{{ texts.roster }}
+        <select name="roster_id" id="rosterSelect" required>
+          <option value="">—</option>
+          {% for r in rosters %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <div id="rosterPreview" class="preview-box" hidden></div>
+      <label>{{ texts.user_identifier }}<input name="user_identifier" id="userIdentifier" required maxlength="120" autocomplete="off" /></label>
+      <label>{{ texts.user_password }}<input type="password" name="user_password" id="userPassword" required minlength="8" autocomplete="new-password" /></label>
+      <label>{{ texts.measurement_status }}
+        <select name="measurement_status">
+          <option value="draft">{{ texts.status_draft }}</option>
+          <option value="active">{{ texts.status_active }}</option>
+        </select>
+      </label>
+      <button class="btn" type="button" id="wizardNext">{{ texts.wizard_next }}</button>
+    </div>
 
-
-    <button class="btn" type="submit">{{ texts.save }}</button>
+    <div id="wizardPanel2" hidden>
+      <h4>{{ texts.question_preview }}</h4>
+      <div id="questionClassificationList" class="question-classification-list">
+        <p class="muted">{{ texts.select_questionnaire_first }}</p>
+      </div>
+      <div class="actions wizard-actions">
+        <button class="btn btn-muted" type="button" id="wizardBack">{{ texts.wizard_back }}</button>
+        <button class="btn" type="submit">{{ texts.save }}</button>
+      </div>
+    </div>
   </form>
 </section>
 
 <section class="card">
   <h3>{{ texts.measurements }}</h3>
-  <ul>
-    {% for m in measurements %}
-      <li>#{{ m.id }} - {{ m.name }} | <a href="{{ url_for('admin_results', measurement_id=m.id, lang=lang) }}">{{ texts.results }}</a></li>
-    {% endfor %}
-  </ul>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th># / {{ texts.measurement_name }}</th>
+          <th>{{ texts.measurement_status }}</th>
+          <th>{{ texts.submitted_count }}</th>
+          <th>{{ texts.missing_count }}</th>
+          <th>{{ texts.results }}</th>
+          <th>{{ texts.manage }}</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for m in measurements %}
+        <tr>
+          <td>#{{ m.id }}<br><strong>{{ m.name }}</strong></td>
+          <td>
+            {% set status_key = 'status_' ~ m.status %}
+            {{ texts.get(status_key, m.status) }}
+          </td>
+          <td>{{ m.submitted_count }} / {{ m.roster_size }}</td>
+          <td>{{ m.missing_count }}</td>
+          <td><a href="{{ url_for('admin_results', measurement_id=m.id, lang=lang) }}">{{ texts.results }}</a></td>
+          <td>
+            <form method="post" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="action" value="update_measurement_status">
+              <input type="hidden" name="measurement_id" value="{{ m.id }}">
+              <select name="status" aria-label="{{ texts.measurement_status }}">
+                {% for value in ['draft', 'active', 'closed', 'archived'] %}
+                  <option value="{{ value }}" {% if m.status == value %}selected{% endif %}>{{ texts.get('status_' ~ value, value) }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-small" type="submit">{{ texts.change_status }}</button>
+            </form>
+            <details class="measurement-actions">
+              <summary>{{ texts.duplicate_measurement }}</summary>
+              <form method="post" class="stacked-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="duplicate_measurement">
+                <input type="hidden" name="measurement_id" value="{{ m.id }}">
+                <label>{{ texts.new_measurement_name }}<input name="new_measurement_name" required maxlength="120" value="{{ m.name }} (2)"></label>
+                <label>{{ texts.new_user_identifier }}<input name="new_user_identifier" required maxlength="120"></label>
+                <label>{{ texts.new_user_password }}<input type="password" name="new_user_password" required minlength="8" autocomplete="new-password"></label>
+                <button class="btn btn-small" type="submit">{{ texts.duplicate_measurement }}</button>
+              </form>
+            </details>
+            {% if m.submitted_count == 0 and m.status == 'draft' %}
+            <form method="post" onsubmit="return confirm({{ texts.confirm_delete|tojson }});" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="action" value="delete_measurement">
+              <input type="hidden" name="measurement_id" value="{{ m.id }}">
+              <button class="btn btn-danger btn-small" type="submit">{{ texts.delete_measurement }}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">—</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
   <a class="btn" href="{{ url_for('user_login', lang=lang) }}">{{ texts.go_to_user }}</a>
 </section>
+
+<script id="questionnaireData" type="application/json">{{ questionnaire_data|tojson }}</script>
+<script id="rosterData" type="application/json">{{ roster_data|tojson }}</script>
 {% endblock %}

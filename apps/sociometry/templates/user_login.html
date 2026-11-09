@@ -3,6 +3,7 @@
 <section class="card narrow">
   <h2>{{ texts.user_login }}</h2>
   <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
     <label>{{ texts.measurements }}
       <select name="measurement_id" required>
         {% for m in measurements %}

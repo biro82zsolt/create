@@ -1,125 +1,146 @@
 {% extends 'base.html' %}
 {% block content %}
-<section class="card">
-  <h2>{{ texts.results }} - {{ measurement.name }}</h2>
-  <p>Kitöltések / submissions: {{ responses|length }}</p>
-  <p>Rokonszenvi kérdések (szociogram): {{ selected_indices_display|join(', ') if selected_indices_display else '-' }}</p>
-  <p>Funkciókérdések: {{ functional_indices_display|join(', ') if functional_indices_display else '-' }}</p>
+<section class="card results-heading">
+  <h2>{{ texts.results }} – {{ measurement.name }}</h2>
+  <p>{{ texts.submissions }}: {{ responses|length }}</p>
   <div class="actions">
     <a class="btn" href="{{ url_for('export_excel', measurement_id=measurement.id, lang=lang) }}">{{ texts.download_excel }}</a>
     <a class="btn" href="{{ url_for('export_pdf', measurement_id=measurement.id, lang=lang) }}">{{ texts.download_pdf }}</a>
+    <a class="btn btn-muted" href="{{ url_for('admin_dashboard', lang=lang) }}">{{ texts.back_dashboard }}</a>
   </div>
 </section>
 
-{% for block in question_blocks %}
-<section class="card">
-  <h3>{{ loop.index }}. {{ block.item.question_text }}</h3>
-  {% if block.item.include_sociogram %}
-    <p class="legend-note">Jelmagyarázat: szürke = egyirányú, zöld = egyszeres kölcsönös, narancs = kétszeres kölcsönös, piros = háromszoros vagy több kölcsönös.</p>
-    <img src="{{ url_for('sociogram_png', measurement_id=measurement.id, question_index=block.item.question_index, lang=lang) }}" alt="sociogram" class="sociogram" />
-  {% else %}
-    <p>Ez funkciókérdés, ezért itt nem jelenítünk külön szociogramot.</p>
-  {% endif %}
-</section>
-{% endfor %}
+<nav class="report-tabs" role="tablist" aria-label="{{ texts.report_tabs_label }}">
+  <button class="report-tab active" type="button" role="tab" aria-selected="true" aria-controls="tab-overview" data-tab="overview">{{ texts.tab_overview }}</button>
+  <button class="report-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-individual" data-tab="individual">{{ texts.tab_individual }}</button>
+  <button class="report-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-team" data-tab="team">{{ texts.tab_team }}</button>
+  <button class="report-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-professional" data-tab="professional">{{ texts.tab_professional }}</button>
+</nav>
 
-{% if selected_indices %}
-<section class="card">
-  <h3>Összesített szociogram / Combined sociogram ({{ selected_indices_display|join(', ') }})</h3>
-  <p class="legend-note">Jelmagyarázat: szürke = egyirányú, zöld = egyszeres kölcsönös, narancs = kétszeres kölcsönös, piros = háromszoros vagy több kölcsönös.</p>
-  <img src="{{ url_for('sociogram_combined_png', measurement_id=measurement.id, lang=lang) }}" alt="combined sociogram" class="sociogram" />
+<section class="report-panel" id="tab-overview" role="tabpanel">
+  <section class="card">
+    <h3>{{ texts.overview_quick }}</h3>
+    <div class="overview-grid">
+      <div class="overview-stat"><strong>{{ responses|length }}</strong><span>{{ texts.submissions }}</span></div>
+      <div class="overview-stat"><strong>{{ names|length }}</strong><span>{{ texts.participants }}</span></div>
+      <div class="overview-stat"><strong>{{ selected_indices|length }}</strong><span>{{ texts.sympathy_questions }}</span></div>
+      <div class="overview-stat"><strong>{{ functional_indices|length }}</strong><span>{{ texts.functional_questions }}</span></div>
+    </div>
+    <p class="muted">{{ texts.overview_hint }}</p>
+  </section>
+  <section class="card">
+    <h3>{{ texts.aggregated_indicators }}</h3>
+    {% if aggregate_rows %}<div class="table-wrap"><table class="summary-table"><thead><tr>{% for key in aggregate_rows[0].keys() %}<th>{{ key }}</th>{% endfor %}</tr></thead><tbody>{% for row in aggregate_rows %}<tr>{% for value in row.values() %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ texts.no_calculable_network }}</p>{% endif %}
+  </section>
 </section>
-{% endif %}
 
-<section class="card">
-  <h3>Mutatók összesítve / Aggregated indicators</h3>
-  <div class="table-wrap">
-    <table class="summary-table">
-      <thead>
-        <tr>
-          {% if aggregate_rows %}
-            {% for key in aggregate_rows[0].keys() %}
-              <th>{{ key }}</th>
-            {% endfor %}
-          {% endif %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in aggregate_rows %}
-          <tr>
-            {% for value in row.values() %}
-              <td>{{ value }}</td>
-            {% endfor %}
-          </tr>
+<section class="report-panel" id="tab-individual" role="tabpanel" hidden>
+  <section class="card">
+    <h3>{{ texts.individual_report_title }}</h3>
+    <p class="muted">{{ texts.individual_report_hint }}</p>
+    <label for="athleteFilter">{{ texts.select_athlete }}</label>
+    <select id="athleteFilter">
+      {% for name in names %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+    </select>
+  </section>
+  <section class="card individual-profile-card">
+    <h3 id="individualProfileTitle">{{ texts.individual_profile }}</h3>
+    {% if selected_indices %}
+      <div class="profile-status" id="individualNetworkStatus">{{ texts.select_athlete_hint }}</div>
+      <div class="profile-stats" id="individualProfileStats">
+        <div class="overview-stat"><strong id="profileIncoming">–</strong><span>{{ texts.incoming_voters }}</span></div>
+        <div class="overview-stat"><strong id="profileIncomingWeight">–</strong><span>{{ texts.weighted_incoming }}</span></div>
+        <div class="overview-stat"><strong id="profileOutgoing">–</strong><span>{{ texts.outgoing_targets }}</span></div>
+        <div class="overview-stat"><strong id="profileMutual">–</strong><span>{{ texts.mutual_relationships }}</span></div>
+      </div>
+      <div class="individual-network-layout">
+        <div>
+          <h4>{{ texts.direct_network }}</h4>
+          <p class="muted">{{ texts.direct_network_hint }}</p>
+          <img id="individualSociogram" class="sociogram individual-sociogram" data-endpoint="{{ url_for('individual_sociogram_png', measurement_id=measurement.id) }}" src="{{ url_for('individual_sociogram_png', measurement_id=measurement.id, name=names[0] if names else '') }}" alt="{{ texts.direct_network }}" />
+        </div>
+        <div class="profile-lists">
+          <h4>{{ texts.received_from }}</h4><p id="profileIncomingNames" class="profile-list">–</p>
+          <h4>{{ texts.selected_by }}</h4><p id="profileOutgoingNames" class="profile-list">–</p>
+          <h4>{{ texts.mutual_contacts }}</h4><p id="profileMutualNames" class="profile-list">–</p>
+        </div>
+      </div>
+      <div class="interpretation-box"><h4>{{ texts.data_interpretation }}</h4><ul id="profileNotes"><li>{{ texts.profile_scope_note }}</li></ul></div>
+      <script type="application/json" id="individualProfilesData">{{ individual_profiles|tojson }}</script>
+    {% else %}
+      <p>{{ texts.no_sympathy_question }}</p>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h3>{{ texts.incoming_score_title }}</h3>
+    <p class="muted">{{ texts.incoming_score_hint }}</p>
+    {% if name_summary_rows %}<div class="table-wrap"><table class="summary-table person-filter-table"><thead><tr>{% for key in name_summary_rows[0].keys() %}<th>{{ key }}</th>{% endfor %}</tr></thead><tbody>{% for row in name_summary_rows %}<tr data-person="{{ row[texts.name] }}">{% for value in row.values() %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ texts.no_person_data }}</p>{% endif %}
+  </section>
+  <section class="card">
+    <h3>{{ texts.network_position }}</h3>
+    <p class="muted">{{ texts.network_position_hint }}</p>
+    {% if network_role_rows %}<div class="table-wrap"><table class="summary-table person-filter-table"><thead><tr>{% for key in network_role_rows[0].keys() %}<th>{{ key }}</th>{% endfor %}</tr></thead><tbody>{% for row in network_role_rows %}<tr data-person="{{ row[texts.name] }}">{% for value in row.values() %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ texts.no_sympathy_network }}</p>{% endif %}
+  </section>
+</section>
+
+<section class="report-panel" id="tab-team" role="tabpanel" hidden>
+  {% if team_communities %}
+  <section class="card">
+    <h3>{{ texts.subgroups_title }}</h3>
+    <p class="muted">{{ texts.subgroups_description }}</p>
+    <p class="community-status">{{ texts[team_communities.status_key] if team_communities.status_key else team_communities.status }}</p>
+    {% if team_communities.modularity is not none %}<p>{{ texts.modularity }}: <strong>{{ team_communities.modularity }}</strong></p>{% endif %}
+    <h4>{{ texts.team_network_map }}</h4>
+    <p class="muted">{{ texts.team_network_map_note }}</p>
+    <img src="{{ url_for('team_network_png', measurement_id=measurement.id, lang=lang) }}" alt="{{ texts.team_network_map }}" class="sociogram team-network-map" />
+    {% if team_communities.groups %}
+      <div class="community-grid">
+        {% for group in team_communities.groups %}
+        <article class="community-card">
+          <h4>{{ group.id }} {{ texts.subgroup }} · {{ group.size }} {{ texts.people }}</h4>
+          <p><strong>{{ texts.members }}:</strong> {{ group.members|join(', ') }}</p>
+          <small>{{ texts.internal_weight }}: {{ group.internal_weight }} · {{ texts.internal_density }}: {{ group.internal_density }}</small>
+        </article>
         {% endfor %}
-      </tbody>
-    </table>
-  </div>
+      </div>
+      {% if team_communities.bridges %}
+        <h4>{{ texts.between_groups }}</h4>
+        <ul>{% for bridge in team_communities.bridges %}<li>{{ bridge.groups }}: {{ bridge.weight }} {{ texts.weighted_connections }}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">{{ texts.no_bridges }}</p>{% endif %}
+    {% endif %}
+    {% if team_communities.isolates %}<p><strong>{{ texts.isolated_participants }}:</strong> {{ team_communities.isolates|join(', ') }}</p>{% endif %}
+    {% if team_communities.unclustered %}<p><strong>{{ texts.unclustered_participants }}:</strong> {{ team_communities.unclustered|join(', ') }}</p>{% endif %}
+    <small class="muted">{{ texts.method }}: {{ texts.community_method }} {{ texts.exploratory_warning }}</small>
+  </section>
+  {% else %}
+  <section class="card"><p>{{ texts.no_sociogram }}</p></section>
+  {% endif %}
+  <section class="card">
+    <h3>{{ texts.tab_team }} – {{ texts.modularity }}</h3>
+    {% if aggregate_rows %}<div class="table-wrap"><table class="summary-table"><thead><tr>{% for key in aggregate_rows[0].keys() %}<th>{{ key }}</th>{% endfor %}</tr></thead><tbody>{% for row in aggregate_rows %}<tr>{% for value in row.values() %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ texts.no_calculable_network }}</p>{% endif %}
+  </section>
+  {% for block in question_blocks %}<section class="card"><h3>{{ loop.index }}. {{ block.item.question_text }}</h3>{% if block.item.include_sociogram %}<p class="legend-note">{{ texts.sociogram_legend }}</p><img src="{{ url_for('sociogram_png', measurement_id=measurement.id, question_index=block.item.question_index, lang=lang) }}" alt="{{ texts.sociogram }}" class="sociogram" />{% else %}<p>{{ texts.functional_question_note }}</p>{% endif %}</section>{% endfor %}
+  {% if selected_indices %}<section class="card"><h3>{{ texts.combined_sociogram }}</h3><p class="legend-note">{{ texts.combined_sociogram_note }}</p><img src="{{ url_for('sociogram_combined_png', measurement_id=measurement.id, lang=lang) }}" alt="{{ texts.sociogram }}" class="sociogram" /></section>{% endif %}
 </section>
 
-
-<section class="card">
-  <h3>Rövid értelmezés (csak rokonszenvi háló)</h3>
-  {% if sympathy_interpretations %}
+<section class="report-panel" id="tab-professional" role="tabpanel" hidden>
+  <section class="card">
+    <h3>{{ texts.professional_interpretation }}</h3>
+    {% if sympathy_interpretations %}<ul>{% for item in sympathy_interpretations %}<li><strong>{{ item.name }}</strong>: {{ item.value }} – {{ item.text }}</li>{% endfor %}</ul>{% else %}<p>{{ texts.no_interpretation }}</p>{% endif %}
+  </section>
+  <section class="card">
+    <h3>{{ texts.network_roles }}</h3>
+    <p>{{ texts.network_roles_hint }}</p>
+    {% if network_role_rows %}<div class="table-wrap"><table class="summary-table"><thead><tr>{% for key in network_role_rows[0].keys() %}<th>{{ key }}</th>{% endfor %}</tr></thead><tbody>{% for row in network_role_rows %}<tr>{% for value in row.values() %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<p>{{ texts.no_sympathy_network }}</p>{% endif %}
+  </section>
+  <section class="card">
+    <h3>{{ texts.professional_considerations }}</h3>
     <ul>
-      {% for item in sympathy_interpretations %}
-        <li><strong>{{ item.name }}</strong>: {{ item.value }} – {{ item.text }}</li>
-      {% endfor %}
+      <li>{{ texts.consideration_1 }}</li>
+      <li>{{ texts.consideration_2 }}</li>
+      <li>{{ texts.consideration_3 }}</li>
+      <li>{{ texts.consideration_4 }}</li>
     </ul>
-  {% else %}
-    <p>Nincs kijelölt rokonszenvi kérdés, ezért nincs külön értelmezés.</p>
-  {% endif %}
-</section>
-
-<section class="card">
-  <h3>Jelentőségindex (személyek) / Significance table</h3>
-  <div class="table-wrap">
-    <table class="summary-table">
-      <thead>
-        <tr>
-          {% if name_summary_rows %}
-            {% for key in name_summary_rows[0].keys() %}
-              <th>{{ key }}</th>
-            {% endfor %}
-          {% endif %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in name_summary_rows %}
-          <tr>
-            {% for value in row.values() %}
-              <td>{{ value }}</td>
-            {% endfor %}
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<section class="card">
-  <h3>Összesített név szerinti tábla / Name summary by question</h3>
-  <div class="table-wrap">
-    <table class="summary-table">
-      <thead>
-        <tr>
-          {% if name_question_breakdown %}
-            {% for key in name_question_breakdown[0].keys() %}
-              <th>{{ key }}</th>
-            {% endfor %}
-          {% endif %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in name_question_breakdown %}
-          <tr>
-            {% for value in row.values() %}
-              <td>{{ value }}</td>
-            {% endfor %}
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  </section>
 </section>
 {% endblock %}
