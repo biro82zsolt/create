@@ -169,54 +169,116 @@
     }
 
     .position-fit-table-wrapper {
-        overflow-x: auto;
-        width: 100%;
-    }
+    overflow-x: auto;
+    width: 100%;
+    border: 1px solid #dce3ec;
+    border-radius: 10px;
+    background: #fff;
+}
 
+/* Táblázat */
+.position-fit-table {
+    width: 100%;
+    min-width: 1750px;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: .9rem;
+}
+
+/* Fejlécek és cellák */
+.position-fit-table th,
+.position-fit-table td {
+    padding: 13px 12px;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+
+    /* Ne törje ketté a szavakat */
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: auto;
+}
+
+/* Fejléc */
+.position-fit-table th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+
+    background: #edf2f7;
+    color: #243247;
+    text-align: center;
+    vertical-align: middle;
+
+    line-height: 1.4;
+    font-size: .88rem;
+    font-weight: 700;
+    padding: 16px 10px;
+}
+
+/* Váltakozó sorok */
+.position-fit-table tbody tr:nth-child(even) td {
+    background: #f8fafc;
+}
+
+/* Sor kiemelése */
+.position-fit-table tbody tr:hover td {
+    background: #eef4ff;
+}
+
+/* Játékos neve */
+.position-fit-player {
+    display: inline-block;
+    color: #2456a6;
+    font-weight: 650;
+    line-height: 1.35;
+    text-decoration: none;
+    overflow-wrap: break-word;
+}
+
+.position-fit-player:visited {
+    color: #2456a6;
+}
+
+.position-fit-player:hover {
+    color: #163f83;
+    text-decoration: underline;
+}
+
+/* Pontszám */
+.position-fit-score {
+    display: inline-block;
+    margin-top: 7px;
+    padding: 3px 7px;
+    border-radius: 5px;
+
+    background: #eef2f7;
+    color: #475569;
+
+    font-size: .82rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Üres cella */
+.position-fit-empty {
+    color: #a0a8b3;
+    text-align: center;
+    vertical-align: middle;
+}
+
+/* Mobil */
+@media (max-width: 768px) {
     .position-fit-table {
-        width: 100%;
-        min-width: 1000px;
-        table-layout: fixed;
-        border-collapse: collapse;
-        font-size: .9rem;
+        min-width: 1500px;
     }
 
     .position-fit-table th,
     .position-fit-table td {
-        border: 1px solid #d5dce5;
-        padding: 11px;
-        vertical-align: top;
-        overflow-wrap: anywhere;
+        padding: 10px 9px;
     }
-
-    .position-fit-table th {
-        background: #edf2f7;
-        color: #243247;
-        text-align: center;
-        vertical-align: middle;
-        line-height: 1.35;
-    }
-
-    .position-fit-table tbody tr:nth-child(even) td {
-        background: #f8fafc;
-    }
-
-    .position-fit-player {
-        font-weight: 600;
-        text-decoration: none;
-    }
-
-    .position-fit-score {
-        display: block;
-        color: #475569;
-        margin-top: 5px;
-        font-size: .85rem;
-    }
-
-    .position-fit-empty {
-        color: #a0a8b3;
-        text-align: center;
-    }
+}
 
     @media (max-width: 900px) {
         .matrix-layout {
