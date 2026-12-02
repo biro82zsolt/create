@@ -133,12 +133,14 @@
 
 </div>
 
+
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 
     const teamSelect = document.getElementById("team");
     const playerSelect = document.getElementById("player");
 
+    // Az eredeti játékoslista megőrzése
     const playerOptions = Array.from(
         playerSelect.querySelectorAll("option[data-teams]")
     );
@@ -147,42 +149,58 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const selectedTeamId = teamSelect.value;
 
-        playerSelect.value = "";
+        // Jelenlegi lista törlése
+        playerSelect.innerHTML = "";
+
+        // Alapértelmezett opció
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
 
         if (!selectedTeamId) {
+            placeholder.textContent = "Előbb válassz csapatot";
+            playerSelect.appendChild(placeholder);
             playerSelect.disabled = true;
-
-            playerSelect.options[0].textContent =
-                {{ t("assessment_select_team_first") | tojson }};
-
-        } else {
-            playerSelect.disabled = false;
-
-            playerSelect.options[0].textContent =
-                {{ t("assessment_select_player") | tojson }};
+            return;
         }
 
-        playerOptions.forEach(function (option) {
+        placeholder.textContent = "Válassz játékost";
+        playerSelect.appendChild(placeholder);
 
-            const playerTeamIds = JSON.parse(
-                option.dataset.teams
-            ).map(String);
+        // Csapathoz tartozó játékosok kiválasztása
+        const matchingPlayers = playerOptions.filter(option => {
 
-            const belongsToTeam = playerTeamIds.includes(
-                String(selectedTeamId)
-            );
+            let playerTeamIds = [];
 
-            option.hidden = !selectedTeamId || !belongsToTeam;
+            try {
+                playerTeamIds = JSON.parse(
+                    option.getAttribute("data-teams") || "[]"
+                ).map(String);
+            } catch (error) {
+                console.error("Hibás csapatadat:", option.value, error);
+            }
 
+            return playerTeamIds.includes(String(selectedTeamId));
         });
 
+        // Játékosok visszatöltése
+        matchingPlayers.forEach(option => {
+            playerSelect.appendChild(option.cloneNode(true));
+        });
+
+        playerSelect.disabled = matchingPlayers.length === 0;
+
+        if (matchingPlayers.length === 0) {
+            placeholder.textContent = "Nincs játékos ebben a csapatban";
+        }
     }
 
     teamSelect.addEventListener("change", filterPlayers);
 
+    // Kezdeti állapot
     filterPlayers();
 
 });
 </script>
+
 
 {% endblock %}
